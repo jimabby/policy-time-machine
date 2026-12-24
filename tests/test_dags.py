@@ -305,9 +305,9 @@ class TestStatic:
 class TestParses:
     @pytest.fixture(scope="class")
     def dagbag(self):
-        from airflow.models.dagbag import DagBag
+        from airflow.dag_processing.dagbag import DagBag
 
-        bag = DagBag(dag_folder=str(REPO / "dags"), include_examples=False)
+        bag = DagBag(dag_folder=str(REPO / "dags"))
         assert not bag.import_errors, bag.import_errors
         return bag
 
