@@ -34,10 +34,20 @@ jobs:
       # gate that passes because the check was switched off. Airflow's tree is
       # handled by Dependabot instead, which proposes upgrades rather than
       # blocking unrelated work. See .github/dependabot.yml.
+      # Keep the engine on 3.10. The auditor's patched filelock needs 3.11+.
+      - uses: actions/setup-python@v5
+        id: auditor
+        with:
+          python-version: "3.12"
+          update-environment: false
       - name: Audit the engine's dependencies
+        env:
+          AUDIT_PYTHON: ${{ steps.auditor.outputs.python-path }}
         run: |
-          pip install --upgrade setuptools pip-audit
-          pip-audit --strict --desc
+          python -m pip freeze --all > "$RUNNER_TEMP/engine.txt"
+          "$AUDIT_PYTHON" -m venv "$RUNNER_TEMP/auditor"
+          "$RUNNER_TEMP/auditor/bin/python" -m pip install pip-audit "filelock>=4.2.1"
+          "$RUNNER_TEMP/auditor/bin/pip-audit" --strict --desc --no-deps --disable-pip -r "$RUNNER_TEMP/engine.txt"
 
       # The code carries `# noqa` directives and nothing here could honour them,
       # so three of them had gone stale and no build said so. ruff.toml explains
@@ -488,14 +498,14 @@ jobs:
           PTM_OFFLINE: "1"
 
   dags:
-    name: DAGs parse under Airflow 3.1
+    name: DAGs parse under Airflow 3.3
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Airflow 3.1 and providers
+      - name: Install Airflow 3.3 and providers
         run: pip install -r requirements.txt pytest
 
       # Proves the install actually produced an importable Airflow. Without
@@ -600,6 +610,7 @@ jobs:
       - name: Install Airflow, the plugin's dependencies and Playwright
         run: |
           pip install -r requirements.txt pytest playwright
+          pip check
           playwright install --with-deps chromium
 
       # Every other job proves the data is right. None of them proves the page

@@ -305,9 +305,9 @@ class TestStatic:
 class TestParses:
     @pytest.fixture(scope="class")
     def dagbag(self):
-        from airflow.models.dagbag import DagBag
+        from airflow.dag_processing.dagbag import DagBag
 
-        bag = DagBag(dag_folder=str(REPO / "dags"), include_examples=False)
+        bag = DagBag(dag_folder=str(REPO / "dags"))
         assert not bag.import_errors, bag.import_errors
         return bag
 
@@ -339,19 +339,18 @@ class TestParses:
             assert "prompts" in review.upstream_task_ids
 
     def test_the_review_form_holds_only_the_reviewers_fields(self, dagbag):
-        """A task's params include its DAG's, and Airflow 3.1.0 has no filter
-        for them - so the reviewer's form carried the DAG's own settings as
-        required, editable fields beside the case being ruled on."""
+        """Only the note may reach the reviewer, even with extra task fields."""
         import pendulum
         from airflow.sdk import DAG, Param
 
         from ptm_dags.adjudicate import ReviewOperator
 
         with DAG("form_probe", start_date=pendulum.datetime(2024, 1, 1),
-                 schedule=None, params={"policy_version": "v2", "target": "flips"}):
+                 schedule=None, params={"policy_version": "v2", "target": "flips"}) as dag:
             op = ReviewOperator(task_id="review", subject="s", options=["a", "b"],
-                                 params={"note": Param("", type="string")})
-        assert {"policy_version", "target"} <= set(op.params)
+                                 params={"note": Param("", type="string"), "internal": "hidden"})
+        assert {"policy_version", "target"} <= set(dag.params)
+        assert {"note", "internal"} <= set(op.params)
         assert set(op.serialized_params) == {"note"}
 
     def test_retention_runs_on_a_schedule_rather_than_by_hand(self, dagbag):
