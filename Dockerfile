@@ -1,6 +1,6 @@
-FROM apache/airflow:3.1.0
+FROM apache/airflow:3.3.2
 
-# One source of truth for the dependency set. apache-airflow==3.1.0 is already
+# One source of truth for the dependency set. apache-airflow==3.3.2 is already
 # satisfied by the base image, so pip treats that line as a no-op rather than
 # resolving Airflow again.
 COPY requirements.txt /tmp/requirements.txt
